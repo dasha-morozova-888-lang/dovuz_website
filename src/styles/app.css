@@ -1,0 +1,34 @@
+:root{
+  --back_color: #FDF8E5;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  background-color: var(--back_color);
+}
+
+#root {
+  display: flex;
+  justify-content: center; 
+}
+
+.App {
+  min-width: 100vw;
+  display: flex;
+  flex-direction: column; 
+}
+
+.main_form_part{
+  min-height: 500px;
+  width: 100%;
+  background-image: url('../items/bg_img.png');
+  background-position: center; 
+  background-repeat: repeat;
+}
+
+.App > div {
+  flex-grow: 1; 
+}
+
