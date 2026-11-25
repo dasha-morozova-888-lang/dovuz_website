@@ -16,7 +16,15 @@
 .menu_items{
     display: flex;
     align-items: center;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 400;
     gap: 24px;
+}
+
+.menu_img{
+  height: 42px;
+  cursor: pointer;
 }
 
 .navbar_left,
@@ -33,6 +41,39 @@
   gap: 16px;
 }
 
+.catalog_wrapper {
+  position: relative;
+}
+
+.catalog_btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.catalog_btn:hover {
+  background-color: #ECE9FE;
+}
+
+.catalog_btn.active {
+  background-color: #4635C9;
+}
+
+.catalog_btn.active .menu_items {
+  color: #ffffff;
+}
+
+.catalog_btn.active .burger_icon span {
+  background-color: #ffffff;
+}
+
 .search_input {
   width: 240px;
   height: 36px;
@@ -41,6 +82,58 @@
   border-radius: 999px;
   padding: 0 16px;
   outline: none;
+}
+
+.burger_icon {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 20px;
+  height: 14px;
+}
+
+.burger_icon span {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background-color: #333333;
+  border-radius: 2px;
+  transition: 0.2s ease;
+}
+
+.burger_icon.active span:nth-child(1) {
+  transform: translateY(6px) rotate(45deg);
+}
+.burger_icon.active span:nth-child(2) {
+  opacity: 0;
+}
+.burger_icon.active span:nth-child(3) {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+.catalog_dropdown {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 0;
+  min-width: 220px;
+  background-color: #ffffff;
+  border-radius: 12px;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  z-index: 100;
+}
+
+.catalog_dropdown a {
+  padding: 10px 18px;
+  text-decoration: none;
+  color: #222222;
+  font-size: 15px;
+}
+
+.catalog_dropdown a:hover {
+  background-color: #ECE9FE;
 }
 
 .btn_login {
@@ -52,4 +145,15 @@
   border-radius: 50px;
   font-size: 15px;
   cursor: pointer;
+}
+
+.btn_login:hover{
+  background-color: #B06DFF;
+}
+
+.programs_section {
+  max-width: 1140px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 60px 20px;
 }
