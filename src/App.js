@@ -59,7 +59,7 @@ const AppContent = () => {
           <Route
             path="/course/:courseId"
             element={
-              <ProtectedRoute user={user} allowedRoles={["студент"]}>
+              <ProtectedRoute user={user} allowedRoles={["учащийся"]}>
                 <CoursePlayer />
               </ProtectedRoute>
             }
@@ -67,7 +67,7 @@ const AppContent = () => {
           <Route
             path="/test/:testId"
             element={
-              <ProtectedRoute user={user} allowedRoles={["студент"]}>
+              <ProtectedRoute user={user} allowedRoles={["учащийся"]}>
                 <TestRunner />
               </ProtectedRoute>
             }
