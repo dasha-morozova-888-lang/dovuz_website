@@ -2,12 +2,20 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import "../../styles/navbar.css";
 import logoImg from "../../items/LOGO1.png";
+import { useAuth } from "../../context/AuthContext";
 
 const Navbar = ({user}) => {
     const [isCatalogOpen, setIsCatalogOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const navigate = useNavigate();
+    const { logout } = useAuth();
 
+
+    const handleLogout = () => {
+        localStorage.removeItem("dovuz_token"); 
+        logout(); 
+        navigate("/login"); 
+    };
     const handleSearch = (e) => {
         e.preventDefault();
         if (searchQuery.trim()) {
@@ -58,14 +66,19 @@ const Navbar = ({user}) => {
                 </form>
 
                 {user ? (
-                <Link to="/dashboard" className="btn_login">
-                    Кабинет
-                </Link>
-                ) : (
-                <Link to="/login" className="btn_login">
-                    Войти
-                </Link>
-                )}
+                    <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                        <Link to="/dashboard" className="btn_login">
+                        Кабинет
+                        </Link>
+                        <button onClick={handleLogout} className="btn_login" style={{ cursor: "pointer" }}>
+                        Выйти
+                        </button>
+                    </div>
+                    ) : (
+                    <Link to="/login" className="btn_login">
+                        Войти
+                    </Link>
+                    )}
             </div>
         </div>
     );

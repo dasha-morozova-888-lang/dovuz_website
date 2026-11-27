@@ -1,3 +1,98 @@
-.footer_back{
-    background-color: #484848;
+.footer_wrapper {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.consult_banner {
+  max-width: 1100px;
+  margin: 0 auto 48px;
+  background-color: #4635C9;
+  color: #ffffff;
+  border: 1px solid #484848;
+  border-radius: 20px;
+  padding: 24px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.consult_arrow {
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 28px;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+
+.consult_arrow:hover {
+  transform: translateX(6px);
+}
+
+.footer_main {
+  background-color: #3B3B3B;
+  color: #ffffff;
+  padding: 48px 32px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 32px;
+}
+
+.footer_col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.footer_logo {
+  height: 44px;
+  width: fit-content;
+}
+
+.footer_desc {
+  font-size: 14px;
+  color: #cccccc;
+  line-height: 1.5;
+}
+
+.footer_col h4 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.footer_col a,
+.footer_col span {
+  font-size: 14px;
+  color: #dddddd;
+  text-decoration: none;
+}
+
+.footer_col a:hover {
+  color: #B7F36B;
+}
+
+@media (max-width: 1140px) {
+  .consult_banner {
+    margin: 0 20px 40px;
+  }
+}
+
+@media (max-width: 768px) {
+  .consult_banner {
+    padding: 20px;
+    font-size: 16px;
+  }
+
+  .footer_main {
+    grid-template-columns: 1fr 1fr;
+    padding: 32px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .footer_main {
+    grid-template-columns: 1fr;
+  }
 }

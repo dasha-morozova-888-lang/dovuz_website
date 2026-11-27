@@ -1,0 +1,163 @@
+.dashboard_container {
+  max-width: 1140px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 40px 20px 60px;
+}
+
+.dashboard_header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.dashboard_header h1 {
+  font-size: 28px;
+  font-weight: 500;
+  color: #222222;
+}
+
+.dashboard_tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.tab {
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid #484848;
+  background-color: #ffffff;
+  color: #222222;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.tab.active {
+  background-color: #4635C9;
+  color: #ffffff;
+  border-color: #4635C9;
+}
+
+.cards_list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash_card {
+  background-color: #ffffff;
+  border: 1px solid #484848;
+  border-radius: 20px;
+  padding: 20px 24px;
+}
+
+.dash_card h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+  color: #222222;
+}
+
+.dash_card p {
+  font-size: 14px;
+  color: #484848;
+  margin-bottom: 4px;
+}
+
+.row_between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.inline_form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inline_form input,
+.admin_form input,
+.group_select {
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid #484848;
+  border-radius: 12px;
+  font-size: 14px;
+  background-color: #ffffff;
+}
+
+.admin_form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 500px;
+}
+
+.btn_primary {
+  height: 42px;
+  padding: 0 22px;
+  background-color: #4635C9;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.btn_lime {
+  height: 42px;
+  padding: 0 22px;
+  background-color: #B7F36B;
+  color: #222222;
+  border: 1px solid #484848;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.dash_table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #484848;
+}
+
+.dash_table th,
+.dash_table td {
+  padding: 14px 18px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 14px;
+}
+
+.dash_table th {
+  background-color: #ECE9FE;
+  font-weight: 600;
+}
+
+.badge_ok {
+  background-color: #B7F36B;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.badge_warn {
+  background-color: #D6BEFA;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
