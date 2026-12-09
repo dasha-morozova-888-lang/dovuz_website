@@ -1,94 +1,126 @@
-import React, { useState, useEffect } from "react";
-import "../../styles/notifications.css";
-import { getUserNotifications, markNotificationRead } from "../../api/usersApi";
+import React, { useState, useEffect, useCallback } from "react";
+import axiosClient from "../../api/axiosClient";
 
-const NotificationBell = ({ userId }) => {
+const NotificationBell = ({ user }) => {
   const [notifications, setNotifications] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
 
+  const loadNotifications = useCallback(() => {
+    if (!user?.user_id) return;
+    axiosClient
+      .get(`/notifications/${user.user_id}`)
+      .then((res) => setNotifications(res.data || []))
+      .catch((err) => console.error("Ошибка загрузки уведомлений:", err));
+  }, [user]);
+
   useEffect(() => {
-    if (!userId) return;
+    loadNotifications();
+  }, [loadNotifications]);
 
-    getUserNotifications(userId)
-    .then((data) => setNotifications(data))
-    .catch((err) => console.error(err));
+  const handleToggle = () => {
+    if (!isOpen) loadNotifications(); // обновляем список при каждом открытии колокольчика
+    setIsOpen(!isOpen);
+  };
 
-  }, [userId]);
+  const handleMarkRead = async (id) => {
+    await axiosClient.patch(`/notifications/${id}/read`);
+    setNotifications((prev) =>
+      prev.map((n) => (n.notification_id === id ? { ...n, read_at: new Date().toISOString() } : n))
+    );
+  };
 
   const unreadCount = notifications.filter((n) => !n.read_at).length;
 
-  const handleMarkAsRead = async (notificationId) => {
-    try {
-      await markNotificationRead(notificationId);
-
-      setNotifications((prev) =>
-        prev.map((item) =>
-          item.notification_id === notificationId
-            ? { ...item, read_at: new Date().toISOString() }
-            : item
-        )
-      );
-    } catch (err) {
-      console.error("Ошибка при обновлении статуса уведомления:", err);
-    }
-  };
-
   return (
-    <div className="notif_wrapper">
+    <div style={{ position: "relative", display: "inline-block" }}>
       <button
         type="button"
-        className="notif_btn"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label="Уведомления"
+        onClick={handleToggle}
+        style={{
+          background: "#F5F3FF",
+          border: "1px solid #484848",
+          borderRadius: "50%",
+          width: "40px",
+          height: "40px",
+          cursor: "pointer",
+          position: "relative",
+          fontSize: "18px",
+        }}
+        title="Уведомления"
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
-
-        {unreadCount > 0 && <span className="notif_badge">{unreadCount}</span>}
+        🔔
+        {unreadCount > 0 && (
+          <span
+            style={{
+              position: "absolute",
+              top: "-4px",
+              right: "-4px",
+              background: "#EF4444",
+              color: "#fff",
+              borderRadius: "999px",
+              padding: "2px 6px",
+              fontSize: "11px",
+              fontWeight: "bold",
+            }}
+          >
+            {unreadCount}
+          </span>
+        )}
       </button>
 
       {isOpen && (
-        <div className="notif_dropdown">
-          <div className="notif_header">
-            <span>Уведомления</span>
-            {unreadCount > 0 && <small>Новых: {unreadCount}</small>}
-          </div>
-
-          <div className="notif_list">
-            {notifications.length === 0 ? (
-              <p className="notif_empty">Уведомлений пока нет</p>
-            ) : (
-              notifications.map((item) => (
+        <div
+          style={{
+            position: "absolute",
+            right: 0,
+            top: "48px",
+            width: "320px",
+            background: "#fff",
+            border: "1px solid #484848",
+            borderRadius: "16px",
+            padding: "16px",
+            boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
+            zIndex: 1000,
+          }}
+        >
+          <h4 style={{ margin: "0 0 12px 0" }}>Уведомления</h4>
+          {notifications.length === 0 ? (
+            <p style={{ fontSize: "14px", color: "#666" }}>Уведомлений пока нет</p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxHeight: "300px", overflowY: "auto" }}>
+              {notifications.map((n) => (
                 <div
-                  key={item.notification_id}
-                  className={`notif_item ${!item.read_at ? "unread" : ""}`}
-                  onClick={() => !item.read_at && handleMarkAsRead(item.notification_id)}
+                  key={n.notification_id}
+                  style={{
+                    padding: "10px",
+                    borderRadius: "10px",
+                    background: n.read_at ? "#F9FAFB" : "#ECE9FE",
+                    fontSize: "13px",
+                  }}
                 >
-                  <div className="notif_title">{item.title}</div>
-                  <div className="notif_message">{item.message}</div>
-                  <div className="notif_date">
-                    {new Date(item.created_at).toLocaleString("ru-RU", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </div>
+                  <strong>{n.title}</strong>
+                  <p style={{ margin: "4px 0" }}>{n.message}</p>
+                  {!n.read_at && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkRead(n.notification_id)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#5B21B6",
+                        cursor: "pointer",
+                        padding: 0,
+                        fontSize: "12px",
+                        textDecoration: "underline",
+                      }}
+                    >
+                      Отметить прочитанным
+                    </button>
+                  )}
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

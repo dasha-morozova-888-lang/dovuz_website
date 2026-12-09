@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import "../../styles/dashboard.css";
 import { getStudentCourses } from "../../api/coursesApi";
+import axiosClient from "../../api/axiosClient";
 
 const StudentDashboard = () => {
   const { user } = useAuth();
@@ -30,6 +31,17 @@ const StudentDashboard = () => {
                 <Link to={`/course/${c.course_id}`} className="btn_primary" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
                   Продолжить
                 </Link>
+                {Number(c.progress) >= 100 && (
+                <button
+                  className="btn_lime"
+                  onClick={async () => {
+                    const res = await axiosClient.post(`/courses/${c.course_id}/certificate`);
+                    window.open(res.data.certificate_url, "_blank");
+                  }}
+                >
+                  Сертификат
+                </button>
+              )}
               </div>
             ))
           )}

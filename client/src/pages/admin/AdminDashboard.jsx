@@ -116,7 +116,6 @@ const AdminDashboard = () => {
         </button>
       </div>
 
-            {/* ВКЛАДКА 1: ЗАЯВКИ НА ЗАЧИСЛЕНИЕ */}
       {activeTab === "applications" && (
         <div className="cards_list">
           {applications.length === 0 ? (

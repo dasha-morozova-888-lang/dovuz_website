@@ -79,7 +79,13 @@ const LoginPage = () => {
       const regData = await regResponse.json();
 
       if (!regResponse.ok) {
-        throw new Error(regData.detail || "Ошибка при регистрации");
+        let errorMessage = "Ошибка при регистрации";
+        if (typeof regData.detail === "string") {
+          errorMessage = regData.detail;
+        } else if (Array.isArray(regData.detail)) {
+          errorMessage = "Пароль должен содержать не менее 6 символов";
+        }
+        throw new Error(errorMessage);
       }
 
       const loginResponse = await fetch("http://localhost:5000/api/login", {
@@ -215,6 +221,7 @@ const LoginPage = () => {
             <input
               type="password"
               placeholder="Введите пароль"
+              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

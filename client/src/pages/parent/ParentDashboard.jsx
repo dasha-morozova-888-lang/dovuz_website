@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../../context/AuthContext";
 import "../../styles/dashboard.css";
 import { getParentDashboard, linkChildAccount } from "../../api/usersApi";
+import axiosClient from "../../api/axiosClient";
 
 const ParentDashboard = () => {
   const { user } = useAuth();
@@ -10,20 +11,41 @@ const ParentDashboard = () => {
   const [childrenData, setChildrenData] = useState([]);
   const [payments, setPayments] = useState([]);
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
     if (!user) return;
-        getParentDashboard(user.user_id).then((data) => {
+    getParentDashboard(user.user_id)
+      .then((data) => {
         setChildrenData(data.children || []);
         setPayments(data.payments || []);
-    });
+      })
+      .catch((err) => console.error("Ошибка загрузки кабинета родителя:", err));
   }, [user]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleLinkChild = async (e) => {
     e.preventDefault();
     if (!childEmail) return;
-    await linkChildAccount(user.user_id, childEmail);
-    setChildEmail("");
-    alert("Запрос на связывание аккаунтов отправлен!");
+    try {
+      await linkChildAccount(user.user_id, childEmail);
+      setChildEmail("");
+      alert("Профиль ребёнка успешно привязан!");
+      loadData();
+    } catch (err) {
+      alert(err.response?.data?.detail || "Ученик с таким Email не найден");
+    }
+  };
+
+  const handlePay = async (paymentId) => {
+    try {
+      await axiosClient.post(`/payments/${paymentId}/pay`);
+      alert("Оплата успешно проведена! Чек сформирован.");
+      loadData();
+    } catch (err) {
+      alert(err.response?.data?.detail || "Ошибка при проведении оплаты");
+    }
   };
 
   return (
@@ -33,7 +55,7 @@ const ParentDashboard = () => {
         <form className="inline_form" onSubmit={handleLinkChild}>
           <input
             type="email"
-            placeholder="Email или ID ребёнка"
+            placeholder="Email ребёнка"
             value={childEmail}
             onChange={(e) => setChildEmail(e.target.value)}
             required
@@ -64,7 +86,7 @@ const ParentDashboard = () => {
           ) : (
             childrenData.map((item, idx) => (
               <div key={idx} className="dash_card">
-                <h3>{item.student_name} — {item.course_title}</h3>
+                <h3>{item.student_name} — {item.course_title || "Курс не назначен"}</h3>
                 <p>Статус: <strong>{item.status_name}</strong></p>
                 <p>Средний балл за тесты: <strong>{item.avg_score || "—"}%</strong></p>
                 <p>Комментарий педагога: {item.last_comment || "Замечаний нет"}</p>
@@ -74,17 +96,27 @@ const ParentDashboard = () => {
         </div>
       ) : (
         <div className="cards_list">
-          {payments.map((pay) => (
-            <div key={pay.payment_id} className="dash_card row_between">
-              <div>
-                <h3>{pay.course_title}</h3>
-                <p>Сумма: {pay.sum} ₽ • Статус: {pay.status_name}</p>
+          {payments.length === 0 ? (
+            <p className="empty_msg">Счетов на оплату пока нет.</p>
+          ) : (
+            payments.map((pay) => (
+              <div key={pay.payment_id} className="dash_card row_between">
+                <div>
+                  <h3>{pay.course_title}</h3>
+                  <p>Сумма: <strong>{pay.sum} ₽</strong> • Статус: <strong>{pay.status_name}</strong></p>
+                </div>
+                {pay.status_name?.toLowerCase().includes("оплачен") ? (
+                  <a href={pay.contract_url} target="_blank" rel="noreferrer" className="btn_lime">
+                    Скачать квитанцию
+                  </a>
+                ) : (
+                  <button className="btn_primary" onClick={() => handlePay(pay.payment_id)}>
+                    Оплатить онлайн
+                  </button>
+                )}
               </div>
-              <a href={pay.contract_url} target="_blank" rel="noreferrer" className="btn_lime">
-                Скачать квитанцию
-              </a>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       )}
     </div>

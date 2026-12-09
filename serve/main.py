@@ -5,11 +5,12 @@ from typing import Optional, Dict
 import jwt
 import psycopg2
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from passlib.context import CryptContext
 from psycopg2.extras import RealDictCursor
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 load_dotenv()
 
@@ -25,6 +26,25 @@ app.add_middleware(
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 JWT_SECRET = os.getenv("JWT_SECRET", "secret")
+
+security = HTTPBearer()
+
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        return jwt.decode(credentials.credentials, JWT_SECRET, algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Срок действия сессии истёк")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Недействительный токен")
+
+
+def require_roles(*allowed_roles: str):
+    def role_checker(current_user: dict = Depends(get_current_user)):
+        if (current_user.get("role") or "").lower() not in [r.lower() for r in allowed_roles]:
+            raise HTTPException(status_code=403, detail="Недостаточно прав доступа")
+        return current_user
+    return role_checker
 
 
 def get_db_connection():
@@ -45,10 +65,9 @@ class RegisterRequest(BaseModel):
     first_name: str
     patronymic: Optional[str] = None
     phone: str
-    password: str
+    password: str = Field(..., min_length=6, description="Пароль должен содержать не менее 6 символов")
     role: Optional[str] = "учащийся"
     child_email: Optional[str] = None
-
 
 class LoginRequest(BaseModel):
     email: str
@@ -184,9 +203,6 @@ def login(data: LoginRequest):
     finally:
         cur.close()
         conn.close()
-# ==========================================
-# НОВЫЕ МОДЕЛИ ДАННЫХ
-# ==========================================
 
 class ApplicationRequest(BaseModel):
     user_id: int
@@ -230,12 +246,8 @@ class SubmitTestRequest(BaseModel):
     answers: Dict[str, int]
 
 
-# ==========================================
-# ПОДАЧА ЗАЯВКИ ИЗ КАТАЛОГА
-# ==========================================
-
 @app.post("/api/applications", status_code=201)
-def create_application(data: ApplicationRequest):
+def create_application(data: ApplicationRequest, current_user: dict = Depends(require_roles("учащийся", "слушатель", "ученик"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -261,13 +273,8 @@ def create_application(data: ApplicationRequest):
         cur.close()
         conn.close()
 
-
-# ==========================================
-# 1. ДАШБОРД И ОБУЧЕНИЕ СЛУШАТЕЛЯ
-# ==========================================
-
 @app.get("/api/student/{user_id}/courses")
-def get_student_courses(user_id: int):
+def get_student_courses(user_id: int, current_user: dict = Depends(require_roles("учащийся", "слушатель", "ученик"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -320,7 +327,7 @@ def get_student_courses(user_id: int):
         conn.close()
 
 @app.get("/api/courses/{course_id}/structure")
-def get_course_structure(course_id: int, userId: int):
+def get_course_structure(course_id: int, userId: int, current_user: dict = Depends(require_roles("учащийся", "слушатель", "ученик"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -418,7 +425,7 @@ def get_course_structure(course_id: int, userId: int):
 
 
 @app.post("/api/works/submit", status_code=201)
-def submit_homework(data: SubmitWorkRequest):
+def submit_homework(data: SubmitWorkRequest, current_user: dict = Depends(require_roles("учащийся", "слушатель", "ученик"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -448,7 +455,7 @@ def submit_homework(data: SubmitWorkRequest):
 
 
 @app.get("/api/tests/{test_id}")
-def get_test(test_id: int):
+def get_test(test_id: int, current_user: dict = Depends(get_current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -472,7 +479,7 @@ def get_test(test_id: int):
 
 
 @app.post("/api/tests/{test_id}/submit")
-def submit_test(test_id: int, data: SubmitTestRequest):
+def submit_test(test_id: int, data: SubmitTestRequest, current_user: dict = Depends(require_roles("учащийся", "слушатель", "ученик"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -519,12 +526,8 @@ def submit_test(test_id: int, data: SubmitTestRequest):
         conn.close()
 
 
-# ==========================================
-# 2. ДАШБОРД РОДИТЕЛЯ
-# ==========================================
-
 @app.post("/api/parent/link-child")
-def link_child(data: LinkChildRequest):
+def link_child(data: LinkChildRequest, current_user: dict = Depends(require_roles("родитель"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -548,7 +551,7 @@ def link_child(data: LinkChildRequest):
 
 
 @app.get("/api/parent/{parent_id}/dashboard")
-def get_parent_dashboard(parent_id: int):
+def get_parent_dashboard(parent_id: int, current_user: dict = Depends(require_roles("родитель"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -600,12 +603,8 @@ def get_parent_dashboard(parent_id: int):
         conn.close()
 
 
-# ==========================================
-# 3. ДАШБОРД ПРЕПОДАВАТЕЛЯ
-# ==========================================
-
 @app.get("/api/teacher/{teacher_id}/dashboard")
-def get_teacher_dashboard(teacher_id: int):
+def get_teacher_dashboard(teacher_id: int, current_user: dict = Depends(require_roles("преподаватель"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -640,26 +639,40 @@ def get_teacher_dashboard(teacher_id: int):
             (teacher_id,),
         )
         pending_works = cur.fetchall()
+        cur.execute(
+            """
+            SELECT l.lesson_id, l.lesson_num, c.title AS course_title, LEFT(l.theory, 40) AS short_title
+            FROM lessons l
+            JOIN modules m ON l.module_id = m.module_id
+            JOIN courses c ON m.course_id = c.course_id
+            JOIN teachers_course tc ON c.course_id = tc.course_id
+            WHERE tc.user_id = %s
+            ORDER BY c.course_id, l.lesson_num
+            """,
+            (teacher_id,),
+        )
+        lessons = cur.fetchall()
 
-        return {"courses": courses, "pendingWorks": pending_works}
+        return {"courses": courses, "pendingWorks": pending_works, "lessons": lessons}
     finally:
         cur.close()
         conn.close()
 
 
 @app.patch("/api/works/{work_id}/grade")
-def grade_work(work_id: int, data: GradeWorkRequest):
+def grade_work(work_id: int, data: GradeWorkRequest, current_user: dict = Depends(require_roles("преподаватель"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
         cur.execute(
             """
-            update_at works_students
+            UPDATE works_students
             SET score = %s, teacher_comment = %s, update_at = CURRENT_DATE
             WHERE works_student_id = %s
             """,
             (data.score, data.teacher_comment, work_id),
         )
+        log_system_action(cur, current_user["user_id"], f"Выставлена оценка {data.score} за работу ID={work_id}")
         conn.commit()
         return {"message": "Оценка сохранена"}
     finally:
@@ -668,7 +681,7 @@ def grade_work(work_id: int, data: GradeWorkRequest):
 
 
 @app.post("/api/teacher/lessons", status_code=201)
-def create_lesson(data: CreateLessonRequest):
+def create_lesson(data: CreateLessonRequest, current_user: dict = Depends(require_roles("преподаватель"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -719,7 +732,7 @@ def create_lesson(data: CreateLessonRequest):
 # ==========================================
 
 @app.get("/api/tutor/{tutor_id}/groups")
-def get_tutor_groups(tutor_id: int):
+def get_tutor_groups(tutor_id: int, current_user: dict = Depends(require_roles("куратор", "администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -739,7 +752,7 @@ def get_tutor_groups(tutor_id: int):
 
 
 @app.get("/api/groups/{group_id}/monitoring")
-def get_group_monitoring(group_id: int):
+def get_group_monitoring(group_id: int, current_user: dict = Depends(require_roles("куратор", "администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -754,8 +767,10 @@ def get_group_monitoring(group_id: int):
                 CASE WHEN COALESCE(AVG(ta.score_percent), 0) < 70 THEN true ELSE false END AS has_debts
             FROM groups_students gs
             JOIN users u ON gs.user_id = u.user_id
+            LEFT JOIN statuses s ON gs.status_id = s.status_id
             LEFT JOIN test_attempts ta ON u.user_id = ta.user_id
             WHERE gs.group_id = %s
+              AND (s.status_name IS NULL OR s.status_name != 'Отчислен')
             GROUP BY u.user_id, u.last_name, u.first_name
             ORDER BY u.last_name
             """,
@@ -766,39 +781,11 @@ def get_group_monitoring(group_id: int):
         cur.close()
         conn.close()
 
-
-# ==========================================
-# 5. ДАШБОРД АДМИНИСТРАТОРА
-# ==========================================
-
-@app.get("/api/admin/applications")
-def get_admin_applications():
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute(
-            """
-            SELECT
-                a.application_id,
-                u.last_name || ' ' || u.first_name AS student_name,
-                c.title AS course_title,
-                a.created_at
-            FROM applications a
-            JOIN users u ON a.user_id = u.user_id
-            JOIN courses c ON a.course_id = c.course_id
-            ORDER BY a.created_at DESC
-            """
-        )
-        return cur.fetchall()
-    finally:
-        cur.close()
-        conn.close()
-
 class ApproveAppRequest(BaseModel):
     group_id: Optional[int] = None
 
 @app.patch("/api/admin/applications/{app_id}/approve")
-def approve_application(app_id: int, data: Optional[ApproveAppRequest] = None):
+def approve_application(app_id: int, data: Optional[ApproveAppRequest] = None, current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -850,7 +837,6 @@ def approve_application(app_id: int, data: Optional[ApproveAppRequest] = None):
         )
         
         cur.execute("DELETE FROM applications WHERE application_id = %s", (app_id,))
-        cur.execute("DELETE FROM applications WHERE application_id = %s", (app_id,))
 
         cur.execute("SELECT price FROM courses WHERE course_id = %s", (app_row["course_id"],))
         course_row = cur.fetchone()
@@ -868,7 +854,7 @@ def approve_application(app_id: int, data: Optional[ApproveAppRequest] = None):
                     f"https://dovuz-kaluga.ru_{app_row['user_id']}_{app_row['course_id']}.pdf",
                 ),
             )
-
+        log_system_action(cur, current_user["user_id"], f"Зачислен слушатель ID={app_row['user_id']} в группу ID={target_group_id}")
         conn.commit()
         return {"message": "Слушатель зачислен в выбранную группу"}
     finally:
@@ -877,7 +863,7 @@ def approve_application(app_id: int, data: Optional[ApproveAppRequest] = None):
 
 
 @app.post("/api/payments/{payment_id}/pay")
-def pay_for_course(payment_id: int):
+def pay_for_course(payment_id: int, current_user: dict = Depends(get_current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -902,7 +888,7 @@ def pay_for_course(payment_id: int):
 
 
 @app.post("/api/admin/courses", status_code=201)
-def admin_create_course(data: CreateCourseRequest):
+def admin_create_course(data: CreateCourseRequest, current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -915,6 +901,7 @@ def admin_create_course(data: CreateCourseRequest):
             (data.title, data.age_group, data.price, data.duration, data.student_limit),
         )
         course_id = cur.fetchone()["course_id"]
+        log_system_action(cur, current_user["user_id"], f"Создан новый курс: {data.title}")
         conn.commit()
         return {"message": "Курс создан", "course_id": course_id}
     finally:
@@ -922,12 +909,8 @@ def admin_create_course(data: CreateCourseRequest):
         conn.close()
 
 
-# ==========================================
-# 6. УВЕДОМЛЕНИЯ (NOTIFICATION BELL)
-# ==========================================
-
 @app.get("/api/notifications/{user_id}")
-def get_notifications(user_id: int):
+def get_notifications(user_id: int, current_user: dict = Depends(get_current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -947,7 +930,7 @@ def get_notifications(user_id: int):
 
 
 @app.patch("/api/notifications/{notification_id}/read")
-def mark_notification_read(notification_id: int):
+def mark_notification_read(notification_id: int, current_user: dict = Depends(get_current_user)):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -962,7 +945,7 @@ def mark_notification_read(notification_id: int):
         conn.close()
 
 @app.get("/api/admin/applications")
-def get_admin_applications():
+def get_admin_applications(current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1004,7 +987,7 @@ class AssignTeacherRequest(BaseModel):
 
 # Справочник данных для админа (курсы, кураторы, преподаватели, группы)
 @app.get("/api/admin/meta")
-def get_admin_meta():
+def get_admin_meta(current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1034,7 +1017,7 @@ def get_admin_meta():
 
 # Создание новой учебной группы
 @app.post("/api/admin/groups", status_code=201)
-def admin_create_group(data: CreateGroupRequest):
+def admin_create_group(data: CreateGroupRequest, current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1051,7 +1034,7 @@ def admin_create_group(data: CreateGroupRequest):
 
 # Назначение преподавателя на курс
 @app.post("/api/admin/assign-teacher", status_code=201)
-def assign_teacher_to_course(data: AssignTeacherRequest):
+def assign_teacher_to_course(data: AssignTeacherRequest, current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1066,7 +1049,7 @@ def assign_teacher_to_course(data: AssignTeacherRequest):
         conn.close()
 
 @app.get("/api/admin/groups/{group_id}/students")
-def get_group_students_for_admin(group_id: int):
+def get_group_students_for_admin(group_id: int, current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1094,7 +1077,7 @@ def get_group_students_for_admin(group_id: int):
         conn.close()
 
 @app.patch("/api/admin/groups/{group_id}/expel/{user_id}")
-def expel_student(group_id: int, user_id: int):
+def expel_student(group_id: int, user_id: int, current_user: dict = Depends(require_roles("администратор"))):
     conn = get_db_connection()
     cur = conn.cursor()
     try:
@@ -1114,8 +1097,254 @@ def expel_student(group_id: int, user_id: int):
             """,
             (st["status_id"], group_id, user_id),
         )
+        log_system_action(cur, current_user["user_id"], f"Отчислен слушатель ID={user_id} из группы ID={group_id}")
         conn.commit()
         return {"message": "Слушатель отчислен из группы"}
+    finally:
+        cur.close()
+        conn.close()
+
+class OptionItem(BaseModel):
+    option_text: str
+    is_correct: bool
+
+class QuestionItem(BaseModel):
+    question_text: str
+    options: list[OptionItem]
+
+class CreateTestRequest(BaseModel):
+    lesson_id: int
+    type: str = "lesson_test"  # или 'module_control' для рубежного теста
+    questions: list[QuestionItem]
+
+@app.post("/api/teacher/tests", status_code=201)
+def create_test(
+    data: CreateTestRequest,
+    current_user: dict = Depends(require_roles("преподаватель")),
+):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT module_id FROM lessons WHERE lesson_id = %s", (data.lesson_id,))
+        les = cur.fetchone()
+        if not les:
+            raise HTTPException(status_code=404, detail="Урок не найден")
+
+        cur.execute(
+            "INSERT INTO tests (lesson_id, module_id, type) VALUES (%s, %s, %s) RETURNING test_id",
+            (data.lesson_id, les["module_id"], data.type),
+        )
+        test_id = cur.fetchone()["test_id"]
+
+        for q in data.questions:
+            cur.execute(
+                "INSERT INTO tests_questions (test_id, question_text) VALUES (%s, %s) RETURNING question_id",
+                (test_id, q.question_text),
+            )
+            q_id = cur.fetchone()["question_id"]
+            for opt in q.options:
+                cur.execute(
+                    "INSERT INTO question_options (question_id, option_text, is_correct) VALUES (%s, %s, %s)",
+                    (q_id, opt.option_text, opt.is_correct),
+                )
+
+        conn.commit()
+        return {"message": "Тест успешно создан", "test_id": test_id}
+    finally:
+        cur.close()
+        conn.close()
+
+def log_system_action(cur, user_id: int, action_text: str, details_text: str = "Операция выполнена успешно"):
+    try:
+        cur.execute(
+            "INSERT INTO system_logs (user_id, action, details, created_at) VALUES (%s, %s, %s, NOW())",
+            (user_id, action_text, details_text),
+        )
+    except Exception as e:
+        print("Предупреждение при записи лога:", e)
+
+class NotifyParentRequest(BaseModel):
+    student_id: int
+    title: str
+    message: str
+
+@app.post("/api/tutor/notify-parent", status_code=201)
+def notify_parent(
+    data: NotifyParentRequest,
+    current_user: dict = Depends(require_roles("куратор", "администратор")),
+):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT parent_id FROM parents_students WHERE student_id = %s", (data.student_id,))
+        parents = cur.fetchall()
+        if not parents:
+            raise HTTPException(status_code=404, detail="У этого слушателя не привязан аккаунт родителя")
+
+        cur.execute("SELECT status_id FROM statuses LIMIT 1")
+        st = cur.fetchone()
+        status_id = st["status_id"] if st else 1
+
+        for p in parents:
+            cur.execute(
+                """
+                INSERT INTO notifications (sender_id, recipient_id, status_id, title, message, created_at)
+                VALUES (%s, %s, %s, %s, %s, NOW())
+                """,
+                (current_user["user_id"], p["parent_id"], status_id, data.title, data.message),
+            )
+
+        log_system_action(cur, current_user["user_id"], f"Куратор отправил уведомление родителям ученика ID={data.student_id}")
+        conn.commit()
+        return {"message": "Уведомление успешно отправлено родителю!"}
+    finally:
+        cur.close()
+        conn.close()
+# ==========================================
+# 7. ОТЗЫВЫ (FEEDBACKS), ПОСЕЩАЕМОСТЬ (ATTENDANCE) И СЕРТИФИКАТЫ
+# ==========================================
+
+class FeedbackRequest(BaseModel):
+    lesson_id: int
+    rating: int
+    comment: Optional[str] = None
+
+
+class AttendanceRequest(BaseModel):
+    group_id: int
+    user_id: int
+    lesson_id: int
+    is_present: bool
+
+
+# 1. Отправка отзыва об уроке учеником
+@app.post("/api/feedbacks", status_code=201)
+def create_feedback(
+    data: FeedbackRequest,
+    current_user: dict = Depends(require_roles("учащийся", "слушатель", "ученик")),
+):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            INSERT INTO feedbacks (user_id, lesson_id, rating, comment, created_at)
+            VALUES (%s, %s, %s, %s, NOW())
+            RETURNING feedback_id
+            """,
+            (current_user["user_id"], data.lesson_id, data.rating, data.comment),
+        )
+        conn.commit()
+        return {"message": "Спасибо за отзыв!"}
+    finally:
+        cur.close()
+        conn.close()
+
+
+# Просмотр всех отзывов администратором
+@app.get("/api/admin/feedbacks")
+def get_all_feedbacks(
+    current_user: dict = Depends(require_roles("администратор")),
+):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT f.feedback_id, u.last_name || ' ' || u.first_name AS student_name,
+                   c.title AS course_title, l.lesson_num, f.rating, f.comment, f.created_at
+            FROM feedbacks f
+            JOIN users u ON f.user_id = u.user_id
+            JOIN lessons l ON f.lesson_id = l.lesson_id
+            JOIN modules m ON l.module_id = m.module_id
+            JOIN courses c ON m.course_id = c.course_id
+            ORDER BY f.created_at DESC
+            """
+        )
+        return cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+
+# 2. Отметка посещаемости куратором
+@app.post("/api/tutor/attendance", status_code=201)
+def mark_attendance(
+    data: AttendanceRequest,
+    current_user: dict = Depends(require_roles("куратор", "администратор")),
+):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        status_label = "Присутствовал" if data.is_present else "Пропуск"
+        cur.execute("SELECT status_id FROM statuses WHERE status_name = %s LIMIT 1", (status_label,))
+        st = cur.fetchone()
+        if not st:
+            cur.execute(
+                "INSERT INTO statuses (entity_type, status_name) VALUES ('ATTENDANCE', %s) RETURNING status_id",
+                (status_label,),
+            )
+            st = cur.fetchone()
+
+        # Берём первый доступный урок курса этой группы (если lesson_id не передан явно)
+        cur.execute(
+            """
+            SELECT l.lesson_id FROM lessons l
+            JOIN modules m ON l.module_id = m.module_id
+            JOIN groups g ON m.course_id = g.course_id
+            WHERE g.group_id = %s
+            ORDER BY l.lesson_id ASC LIMIT 1
+            """,
+            (data.group_id,),
+        )
+        les = cur.fetchone()
+        lesson_id = les["lesson_id"] if les else data.lesson_id
+
+        cur.execute(
+            """
+            INSERT INTO attendance (student_id, teacher_id, lesson_id, status_id, comment, created_at, updated_at)
+            VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
+            """,
+            (data.user_id, current_user["user_id"], lesson_id, st["status_id"], f"Отмечено куратором: {status_label}"),
+        )
+        log_system_action(cur, current_user["user_id"], f"Отмечена посещаемость ({status_label}) для ученика ID={data.user_id}")
+        conn.commit()
+        return {"message": "Посещаемость сохранена"}
+    finally:
+        cur.close()
+        conn.close()
+
+
+# 3. Выдача / получение электронного сертификата при 100% прогрессе
+@app.post("/api/courses/{course_id}/certificate")
+def get_or_issue_certificate(
+    course_id: int,
+    current_user: dict = Depends(require_roles("учащийся", "слушатель", "ученик")),
+):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        user_id = current_user["user_id"]
+        cur.execute(
+            "SELECT certificate_id, issue_date, certificate_url FROM certificates WHERE student_id = %s AND course_id = %s",
+            (user_id, course_id),
+        )
+        cert = cur.fetchone()
+        if cert:
+            return cert
+
+        cert_url = f"https://dovuz-kaluga.ru_{user_id}_{course_id}.pdf"
+        cur.execute(
+            """
+            INSERT INTO certificates (student_id, course_id, issue_date, certificate_url)
+            VALUES (%s, %s, CURRENT_DATE, %s)
+            RETURNING certificate_id, issue_date, certificate_url
+            """,
+            (user_id, course_id, cert_url),
+        )
+        new_cert = cur.fetchone()
+        conn.commit()
+        return new_cert
     finally:
         cur.close()
         conn.close()

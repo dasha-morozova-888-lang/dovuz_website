@@ -1,18 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import "../../styles/footer.css";
-import logoImg from "../../items/LOGO.svg";
+import logoImg from "../../items/LOGO1.png";
 
 const Footer = () => {
   return (
     <footer className="footer_wrapper">
-      <div className="consult_banner">
-        <span>Получи консультацию по выбору программы</span>
-        <Link to="/login" className="consult_arrow" aria-label="Оставить заявку">
-          &rarr;
-        </Link>
-      </div>
-
       <div className="footer_main">
         <div className="footer_col">
           <img src={logoImg} alt="Логотип ДОВУЗ" className="footer_logo" />

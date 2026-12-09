@@ -110,7 +110,6 @@ const AppContent = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
-
       <Footer />
     </div>
   );

@@ -3,23 +3,24 @@ import { Link, useNavigate } from "react-router-dom";
 import "../../styles/navbar.css";
 import logoImg from "../../items/LOGO1.png";
 import { useAuth } from "../../context/AuthContext";
+import NotificationBell from "../common/NotificationBell";
 
-const Navbar = ({user}) => {
+const Navbar = ({ user }) => {
     const [isCatalogOpen, setIsCatalogOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const navigate = useNavigate();
     const { logout } = useAuth();
-
 
     const handleLogout = () => {
         localStorage.removeItem("dovuz_token"); 
         logout(); 
         navigate("/login"); 
     };
+
     const handleSearch = (e) => {
         e.preventDefault();
         if (searchQuery.trim()) {
-        navigate(`/catalog?search=${encodeURIComponent(searchQuery.trim())}`);
+            navigate(`/catalog?search=${encodeURIComponent(searchQuery.trim())}`);
         }
     };
 
@@ -44,9 +45,9 @@ const Navbar = ({user}) => {
                     </button>
                     {isCatalogOpen && (
                         <div className='catalog_dropdown'>
-                            <a href="/oge" onClick={() => setIsCatalogOpen(false)}>Подготовка к ОГЭ</a>
-                            <a href="/ege" onClick={() => setIsCatalogOpen(false)}>Подготовка к ЕГЭ</a>
-                            <a href="/olymp" onClick={() => setIsCatalogOpen(false)}>Олимпиады</a>
+                            <Link to="/catalog?category=oge" onClick={() => setIsCatalogOpen(false)}>Подготовка к ОГЭ</Link>
+                            <Link to="/catalog?category=ege" onClick={() => setIsCatalogOpen(false)}>Подготовка к ЕГЭ</Link>
+                            <Link to="/catalog?category=olymp" onClick={() => setIsCatalogOpen(false)}>Олимпиады</Link>
                         </div>
                     )}
                 </div>
@@ -56,32 +57,33 @@ const Navbar = ({user}) => {
 
             <div className="navbar_right">
                 <form onSubmit={handleSearch}>
-                <input
-                    type="text"
-                    className="search_input"
-                    placeholder="Поиск курса..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                />
+                    <input
+                        type="text"
+                        className="search_input"
+                        placeholder="Поиск курса..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
                 </form>
 
                 {user ? (
                     <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                        <NotificationBell user={user} />
                         <Link to="/dashboard" className="btn_login">
-                        Кабинет
+                            Кабинет
                         </Link>
                         <button onClick={handleLogout} className="btn_login" style={{ cursor: "pointer" }}>
-                        Выйти
+                            Выйти
                         </button>
                     </div>
-                    ) : (
+                ) : (
                     <Link to="/login" className="btn_login">
                         Войти
                     </Link>
-                    )}
+                )}
             </div>
         </div>
     );
-}
+};
 
 export default Navbar;

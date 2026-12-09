@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import "../../styles/dashboard.css";
 import { getCourseStructure } from "../../api/coursesApi";
 import { submitHomework } from "../../api/learningApi";
+import axiosClient from "../../api/axiosClient";
 
 const CoursePlayer = () => {
   const { courseId } = useParams();
@@ -11,6 +12,19 @@ const CoursePlayer = () => {
   const [modules, setModules] = useState([]);
   const [activeLesson, setActiveLesson] = useState(null);
   const [answerText, setAnswerText] = useState("");
+  const [rating, setRating] = useState(5);
+  const [fbComment, setFbComment] = useState("");
+
+  const handleSendFeedback = async (e) => {
+    e.preventDefault();
+    await axiosClient.post("/feedbacks", {
+      lesson_id: activeLesson.lesson_id,
+      rating: Number(rating),
+      comment: fbComment,
+    });
+    alert("Спасибо за обратную связь!");
+    setFbComment("");
+  };
 
   useEffect(() => {
     getCourseStructure(courseId, user?.user_id).then((data) => {
@@ -74,6 +88,20 @@ const CoursePlayer = () => {
               />
               <button type="submit" className="btn_primary">Отправить на проверку</button>
             </form>
+            <form onSubmit={handleSendFeedback} style={{ marginTop: "20px", paddingTop: "16px", borderTop: "1px solid #e5e7eb" }}>
+            <h4>Оцените занятие</h4>
+            <div className="inline_form" style={{ marginTop: "8px" }}>
+              <select className="group_select" value={rating} onChange={(e) => setRating(e.target.value)}>
+                <option value={5}>5 — Отлично</option>
+                <option value={4}>4 — Хорошо</option>
+                <option value={3}>3 — Нормально</option>
+                <option value={2}>2 — Сложно</option>
+                <option value={1}>1 — Непонятно</option>
+              </select>
+              <input placeholder="Ваш отзыв по уроку" value={fbComment} onChange={(e) => setFbComment(e.target.value)} />
+              <button type="submit" className="tab">Отправить отзыв</button>
+            </div>
+          </form>
           </>
         ) : (
           <p>Выберите доступный урок слева</p>
